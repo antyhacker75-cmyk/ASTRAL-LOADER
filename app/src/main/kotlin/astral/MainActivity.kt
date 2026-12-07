@@ -195,16 +195,18 @@ class MainActivity : AppCompatActivity() {
                 if (licenseKey.isNullOrEmpty()) {
                     resetLoginState("License key cannot be empty")
                 } else {
-                    val detectedVpn = SplashActivity.getDetectedVPN()
-                    if (detectedVpn != null) {
-                        SplashActivity.showDialog(
-                            this,
-                            "VPN DETECTED",
-                            "Detected VPN Interface:\n$detectedVpn\n\nPlease disable your VPN and try again."
-                        )
-                    } else {
-                        validateLicense(licenseKey)
-                    }
+                    // VPN detection disabled:
+                    // val detectedVpn = SplashActivity.getDetectedVPN()
+                    // if (detectedVpn != null) {
+                    //     SplashActivity.showDialog(
+                    //         this,
+                    //         "VPN DETECTED",
+                    //         "Detected VPN Interface:\n$detectedVpn\n\nPlease disable your VPN and try again."
+                    //     )
+                    // } else {
+                    //     validateLicense(licenseKey)
+                    // }
+                    validateLicense(licenseKey)
                 }
             } else if (isReadyToInject) {
                 injectLibrary(LIBRARY_FILE_NAME)
@@ -689,9 +691,10 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        val detectedVpn = SplashActivity.getDetectedVPN()
-        if (detectedVpn == null) {
-            downloadLibraryIfNeeded(this@MainActivity, selectedLibrary.downloadUrl, LIBRARY_FILE_NAME) { success ->
+        // VPN detection disabled:
+        // val detectedVpn = SplashActivity.getDetectedVPN()
+        // if (detectedVpn == null) {
+        downloadLibraryIfNeeded(this@MainActivity, selectedLibrary.downloadUrl, LIBRARY_FILE_NAME) { success ->
                 if (success) {
                     showToast("Download successful")
                     assetExtractor.extractAll()
@@ -715,7 +718,7 @@ class MainActivity : AppCompatActivity() {
                     isReadyToInject = false
                 }
             }
-        }
+        // }
     }
 
     private fun isLibraryReady(): Boolean {
