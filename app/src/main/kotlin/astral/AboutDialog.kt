@@ -44,13 +44,13 @@ class AboutDialog(context: Context) : Dialog(context) {
 
     private fun bindDetails() {
         val details = listOf(
-            Detail(R.id.detail_developer, R.drawable.ic_user, "Developer", "MWD Astral"),
-            Detail(R.id.detail_username, R.drawable.ic_about, "Username", "@Sovereign_astral"),
-            Detail(R.id.detail_channel, R.drawable.ic_telegram, "Channel", "t.me/astralv4"),
-            Detail(R.id.detail_version, R.drawable.ic_package, "App Version", "1.6.57")
+            Detail(R.id.detail_developer, R.drawable.ic_user, "Developer", "Astro Star Renz"),
+            Detail(R.id.detail_username, R.drawable.ic_about, "Username", "@r3nz75"),
+            Detail(R.id.detail_channel, R.drawable.ic_telegram, "Channel", "t.me/WashiWashi123"),
+            Detail(R.id.detail_version, R.drawable.ic_package, "App Version", "1.6.59")
         )
 
-        details.forEach { detail ->
+        findViewById<View>(R.id.detail_username).setOnClickListener { openOwner() }\n\n        details.forEach { detail ->
             val row = findViewById<View>(detail.id)
             row.findViewById<ImageView>(R.id.about_detail_icon).setImageResource(detail.icon)
             row.findViewById<TextView>(R.id.about_detail_label).text = detail.label
@@ -59,14 +59,14 @@ class AboutDialog(context: Context) : Dialog(context) {
     }
 
     private fun openTelegram() {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/astralv4"))
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/WashiWashi123"))
         runCatching { context.startActivity(intent) }
             .onFailure {
                 Toast.makeText(context, "Unable to open Telegram", Toast.LENGTH_SHORT).show()
             }
     }
 
-    private data class Detail(
+    private fun openOwner() {\n        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/r3nz75"))\n        runCatching { context.startActivity(intent) }\n            .onFailure {\n                Toast.makeText(context, "Unable to open Telegram", Toast.LENGTH_SHORT).show()\n            }\n    }\n\n    private data class Detail(
         val id: Int,
         val icon: Int,
         val label: String,
