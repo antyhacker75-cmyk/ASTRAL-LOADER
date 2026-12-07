@@ -68,7 +68,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
                 android:background="@drawable/about_pill"
-                android:text="v1.6.57"
+                android:text="v1.6.59"
                 android:textColor="@color/loader_text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -185,7 +185,7 @@
         android:paddingTop="4dp"
         android:paddingEnd="8dp"
         android:paddingBottom="4dp"
-        android:text="Powered by: @Sovereign_astral"
+        android:text="Powered by: @r3nz75"
         android:textColor="@color/loader_text_muted"
         android:textSize="9sp"
         android:textStyle="bold" />
