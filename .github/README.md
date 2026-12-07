@@ -1,4 +1,4 @@
-# ASTRAL Loader GitHub Actions build
+# ASTRO STAR LOADER GitHub Actions build
 
 ## Required GitHub Secrets for signed releases
 
@@ -13,7 +13,7 @@ The keystore must **not** be committed to the repository.
 
 ## Build
 
-Push to `main`/`master`, open a pull request, or run **Build ASTRAL Loader** manually from Actions.
+Push to `main`/`master`, open a pull request, or run **Build ASTRO STAR LOADER** manually from Actions.
 
 The workflow uploads the APK as an artifact.
 
