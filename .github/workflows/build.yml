@@ -1,63 +1,151 @@
-name: Build ASTRAL Loader
+name: Build ASTRAL Loader - Notify and Upload to Telegram
 
 on:
-  push:
-    branches: [ "main", "master" ]
-    tags: [ "v*" ]
-  pull_request:
-    branches: [ "main", "master" ]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to create (leave empty for build-only)"
+        required: false
+        default: ""
+  push:
+    branches:
+      - main
+      - master
+      - implement-network
 
 permissions:
   contents: write
 
+concurrency:
+  group: astral-loader-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
-    runs-on: ubuntu-latest
-
+  send-notify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 2
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Notify Telegram that build started
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: "@naruto_senki_modern"
+          BUILD_COMMIT: ${{ github.sha }}
+          BUILD_MESSAGE: ${{ github.event.head_commit.message || 'Manual workflow build' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${TELEGRAM_BOT_TOKEN:-}" ]; then
+            echo "Telegram notification skipped: bot token is missing."
+            exit 0
+          fi
 
-      - name: Set up JDK 17
+          python3 - <<'PY' > "$RUNNER_TEMP/telegram-notify.json"
+          import json, os, html
+          message = os.environ.get("BUILD_MESSAGE", "Manual workflow build").splitlines()[0]
+          payload = {
+              "chat_id": os.environ.get("TELEGRAM_CHAT_ID", "@naruto_senki_modern"),
+              "text": (
+                  "A new commit has been received by <b>Astro Renz</b>.\n\n"
+                  "<b>What has changed:</b>\n"
+                  "<blockquote>" + html.escape(message) + "</blockquote>"
+                  "\n\nI'm currently building it and will send the APK here when the build is successful.\n\n#"
+                  + os.environ.get("BUILD_COMMIT", "")[:7]
+              ),
+              "parse_mode": "HTML",
+              "disable_web_page_preview": True
+          }
+          print(json.dumps(payload))
+          PY
+
+          HTTP_CODE="$(curl --silent --show-error --connect-timeout 10 --max-time 20 --retry 1 \
+            -H "Content-Type: application/json" \
+            --data-binary "@$RUNNER_TEMP/telegram-notify.json" \
+            --output "$RUNNER_TEMP/telegram-notify-response.json" \
+            --write-out '%{http_code}' \
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage")" || {
+              echo "Telegram notification transport failed; continuing with Android build."
+              exit 0
+            }
+
+          if [ "$HTTP_CODE" = "200" ]; then
+            echo "Telegram build-start notification sent."
+          else
+            echo "Telegram notification returned HTTP $HTTP_CODE; continuing with Android build."
+            cat "$RUNNER_TEMP/telegram-notify-response.json" || true
+          fi
+
+  build-android:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    needs: send-notify
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
           cache: gradle
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          # The legacy "tools" SDK package is no longer available.
-          packages: 'platform-tools'
+          packages: "platform-tools"
 
       - name: Install Android SDK packages
+        shell: bash
         run: |
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          set -euo pipefail
           yes | sdkmanager --licenses >/dev/null || true
+          packages=("platform-tools" "platforms;android-35" "build-tools;35.0.0")
+          for package in "${packages[@]}"; do
+            installed=false
+            for attempt in 1 2 3; do
+              echo "Installing $package (attempt $attempt/3)"
+              if sdkmanager --install "$package"; then
+                installed=true
+                break
+              fi
+              rm -f "$HOME/.android/cache/"* 2>/dev/null || true
+              sleep 8
+            done
+            if [ "$installed" != true ]; then
+              echo "::error::Could not install Android SDK package: $package"
+              exit 1
+            fi
+          done
 
       - name: Restore release keystore (optional)
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        shell: bash
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release-key.jks"
+          set -euo pipefail
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release-key.jks"
+            test -s "$RUNNER_TEMP/release-key.jks"
             echo "Release keystore restored."
           else
             echo "No KEYSTORE_BASE64 secret found; building an unsigned release APK."
           fi
 
-      - name: Build release APK
+      - name: Build ASTRAL Loader release APK
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           RELEASE_STORE_FILE: ${{ runner.temp }}/release-key.jks
           RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
         run: |
+          set -euo pipefail
           chmod +x ./gradlew
-          if [ -f "$RELEASE_STORE_FILE" ] && [ -n "$RELEASE_STORE_PASSWORD" ] && [ -n "$RELEASE_KEY_ALIAS" ] && [ -n "$RELEASE_KEY_PASSWORD" ]; then
+          if [ -s "$RELEASE_STORE_FILE" ] && [ -n "${RELEASE_STORE_PASSWORD:-}" ] && [ -n "${RELEASE_KEY_ALIAS:-}" ] && [ -n "${RELEASE_KEY_PASSWORD:-}" ]; then
             ./gradlew --no-daemon clean assembleRelease \
               -PRELEASE_STORE_FILE="$RELEASE_STORE_FILE" \
               -PRELEASE_STORE_PASSWORD="$RELEASE_STORE_PASSWORD" \
@@ -67,16 +155,168 @@ jobs:
             ./gradlew --no-daemon clean assembleRelease
           fi
 
-      - name: Upload APK artifact
+      - name: Verify APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          if [ -z "$APK" ] || [ ! -s "$APK" ]; then
+            echo "::error::Release APK was not generated."
+            exit 1
+          fi
+          echo "Built APK: $APK"
+          sha256sum "$APK"
+          if [ -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]; then
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          fi
+
+      - name: Upload APK build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: astral-loader-apk
-          path: app/build/outputs/apk/release/*.apk
+          name: ASTRAL-LOADER-build-${{ github.run_id }}
+          path: |
+            app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+          retention-days: 14
 
-      - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish GitHub Release
+        if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          tag_name: ${{ inputs.release_tag }}
+          name: ASTRAL Loader ${{ inputs.release_tag }}
+          body: |
+            ASTRAL Loader Android build.
+
+            APK is attached to this release.
+          draft: false
+          prerelease: false
           files: app/build/outputs/apk/release/*.apk
+
+  upload-to-telegram:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    needs: build-android
+    if: success() && (github.event_name != 'workflow_dispatch' || inputs.release_tag == '')
+    steps:
+      - name: Checkout source history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ASTRAL-LOADER-build-${{ github.run_id }}
+          path: telegram-artifacts
+
+      - name: Send APK to Telegram
+        timeout-minutes: 55
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: "@naruto_senki_modern"
+          BUILD_BRANCH: ${{ github.ref_name }}
+          WEBSITE_URL: "https://my-angge.x10.mx/"
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          BUILD_COMMIT: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${TELEGRAM_API_ID:-}" ] || [ -z "${TELEGRAM_API_HASH:-}" ] || [ -z "${TELEGRAM_BOT_TOKEN:-}" ]; then
+            echo "::warning::Telegram upload skipped: TELEGRAM_API_ID, TELEGRAM_API_HASH, or TELEGRAM_BOT_TOKEN is missing."
+            exit 0
+          fi
+
+          python3 -m pip install --user --upgrade --retries 3 --timeout 30 telethon
+          export BUILD_MESSAGE="$(git show -s --format=%s "$BUILD_COMMIT")"
+          mapfile -t FILES < <(find "$GITHUB_WORKSPACE/telegram-artifacts" -type f -name '*.apk' | sort)
+          if [ "${#FILES[@]}" -eq 0 ]; then
+            echo "::error::No APK was downloaded from the build artifact."
+            exit 1
+          fi
+
+          python3 - "${FILES[@]}" <<'PY'
+          import asyncio
+          import hashlib
+          import html
+          import os
+          import shutil
+          import sys
+          from telethon import TelegramClient
+          from telethon.errors import FloodWaitError
+
+          files = sys.argv[1:]
+          api_id = os.environ["TELEGRAM_API_ID"].strip()
+          api_hash = os.environ["TELEGRAM_API_HASH"].strip()
+          bot_token = os.environ["TELEGRAM_BOT_TOKEN"].strip()
+          chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+          chat_id = int(chat_id) if chat_id.lstrip("-").isdigit() else chat_id
+
+          branch = html.escape(os.environ.get("BUILD_BRANCH", "unknown"))
+          message = html.escape(os.environ.get("BUILD_MESSAGE", "Build completed").splitlines()[0])
+          commit = html.escape(os.environ.get("BUILD_COMMIT", "")[:12])
+          run_id = html.escape(os.environ.get("GITHUB_RUN_ID", "unknown"))
+          website = html.escape(os.environ.get("WEBSITE_URL", ""), quote=True)
+
+          async def start_with_retry(client):
+              for attempt in range(1, 4):
+                  try:
+                      await client.start(bot_token=bot_token)
+                      return
+                  except FloodWaitError as error:
+                      if attempt == 3:
+                          raise
+                      wait_seconds = error.seconds + 5
+                      print(f"Telegram rate limit: waiting {wait_seconds}s ({attempt}/3).")
+                      await asyncio.sleep(wait_seconds)
+
+          def progress(current, total):
+              percent = current * 100 / total if total else 0
+              print(f"Upload: {percent:.1f}% ({current}/{total} bytes)", end="\r", flush=True)
+
+          async def main():
+              client = TelegramClient(
+                  "astral_loader_ci", int(api_id), api_hash,
+                  timeout=30, connection_retries=3, request_retries=3,
+                  retry_delay=5, auto_reconnect=True
+              )
+              try:
+                  await asyncio.wait_for(start_with_retry(client), timeout=120)
+                  for index, path in enumerate(files, 1):
+                      original = os.path.basename(path)
+                      stem, extension = os.path.splitext(original)
+                      upload_name = f"{stem}-run{run_id}-{commit[:7]}{extension}"
+                      upload_path = os.path.join(os.path.dirname(path), upload_name)
+                      shutil.copy2(path, upload_path)
+                      digest = hashlib.sha256()
+                      with open(upload_path, "rb") as source:
+                          for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                              digest.update(chunk)
+                      size_mb = os.path.getsize(upload_path) / (1024 * 1024)
+                      caption = (
+                          "<b>ASTRAL Loader — APK Build</b>\n\n"
+                          "<b>Branch:</b> " + branch + "\n"
+                          "<b>Commit by:</b> Astro Renz\n"
+                          "<b>Commit message:</b> " + message + "\n"
+                          "<b>Commit hash:</b> #" + commit[:7] + "\n\n"
+                          "<b>APK size:</b> " + f"{size_mb:.2f} MiB" + "\n\n"
+                          '<a href="' + website + '">Visit Astro Renz</a>'
+                      )
+                      timeout = max(900, min(3600, int(os.path.getsize(upload_path) / (1024 * 1024) * 90)))
+                      print(f"Sending {index}/{len(files)}: {upload_name} ({size_mb:.2f} MiB)", flush=True)
+                      await asyncio.wait_for(
+                          client.send_file(
+                              entity=chat_id, file=upload_path, caption=caption,
+                              parse_mode="html", force_document=True,
+                              progress_callback=progress
+                          ),
+                          timeout=timeout
+                      )
+                      print(f"\nSent: {upload_name} SHA-256={digest.hexdigest()}", flush=True)
+              finally:
+                  await client.disconnect()
+
+          asyncio.run(main())
+          PY
