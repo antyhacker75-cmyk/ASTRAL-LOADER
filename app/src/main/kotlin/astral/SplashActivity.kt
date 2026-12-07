@@ -1,6 +1,9 @@
 package astral.loader
 
+import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -13,7 +16,6 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.ActivityOptionsCompat
-import java.net.NetworkInterface
 
 class SplashActivity : AppCompatActivity() {
 
@@ -33,20 +35,20 @@ class SplashActivity : AppCompatActivity() {
     companion object {
         var detectedVpn: String? = null
 
-        fun getDetectedVPN(): String? {
+        fun getDetectedVPN(context: Context): String? {
             return try {
-                NetworkInterface.getNetworkInterfaces()?.toList()?.firstOrNull { net ->
-                    net.isUp &&
-                    net.interfaceAddresses.isNotEmpty() &&
-                    (
-                        (net.name.contains("tun", true) ||
-                        net.name.contains("ppp", true) ||
-                        net.name.contains("wg", true) ||
-                        net.name.contains("tap", true)) &&
-                        !net.name.contains("vowifi", true) &&
-                        !net.name.contains("rmnet", true)
-                    )
-                }?.name
+                val connectivityManager =
+                    context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                val activeNetwork = connectivityManager.activeNetwork
+                val capabilities = activeNetwork?.let {
+                    connectivityManager.getNetworkCapabilities(it)
+                }
+
+                if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) {
+                    "Android VPN connection"
+                } else {
+                    null
+                }
             } catch (e: Exception) {
                 null
             }
@@ -94,7 +96,7 @@ class SplashActivity : AppCompatActivity() {
 
         Handler(Looper.getMainLooper()).postDelayed({
 
-            detectedVpn = getDetectedVPN()
+            detectedVpn = getDetectedVPN(this)
 
             if (detectedVpn != null) {
                 showDialog(
