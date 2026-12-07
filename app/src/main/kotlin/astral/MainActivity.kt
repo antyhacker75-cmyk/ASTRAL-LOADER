@@ -49,10 +49,10 @@ import com.google.android.material.button.MaterialButton
 class MainActivity : AppCompatActivity() {
 
     private companion object {
-        const val SERVER_LIST_URL = "https://4amvip.x10.mx/Loader/index.php"
-        const val PANEL_URL = "https://4amvip.x10.mx/connect"
-        const val DEFAULT_GAME_TYPE = "CODM"
-        const val LIBRARY_FILE_NAME = "libexternal.so"
+        const val SERVER_LIST_URL = "https://my-angge.x10.mx/Loader/index.php"
+        const val PANEL_URL = "https://my-angge.x10.mx/connect"
+        const val DEFAULT_GAME_TYPE = "CODMPREM"
+        const val LIBRARY_FILE_NAME = "libUniversal.so"
     }
 
     init {
