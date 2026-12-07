@@ -1,4 +1,4 @@
-name: Build ASTRAL Loader - Notify and Upload to Telegram
+name: Build ASTRO STAR LOADER - Notify and Upload to Telegram
 
 on:
   workflow_dispatch:
@@ -30,7 +30,7 @@ jobs:
         timeout-minutes: 1
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: "@naruto_senki_modern"
+          TELEGRAM_CHAT_ID: "@WashiWashi123"
           BUILD_COMMIT: ${{ github.sha }}
           BUILD_MESSAGE: ${{ github.event.head_commit.message || 'Manual workflow build' }}
         shell: bash
@@ -45,7 +45,7 @@ jobs:
           import json, os, html
           message = os.environ.get("BUILD_MESSAGE", "Manual workflow build").splitlines()[0]
           payload = {
-              "chat_id": os.environ.get("TELEGRAM_CHAT_ID", "@naruto_senki_modern"),
+              "chat_id": os.environ.get("TELEGRAM_CHAT_ID", "@WashiWashi123"),
               "text": (
                   "A new commit has been received by <b>Astro Renz</b>.\n\n"
                   "<b>What has changed:</b>\n"
@@ -135,7 +135,7 @@ jobs:
             echo "No KEYSTORE_BASE64 secret found; building an unsigned release APK."
           fi
 
-      - name: Build ASTRAL Loader release APK
+      - name: Build ASTRO STAR LOADER release APK
         env:
           RELEASE_STORE_FILE: ${{ runner.temp }}/release-key.jks
           RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -190,7 +190,7 @@ jobs:
       - name: Upload APK build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ASTRAL-LOADER-build-${{ github.run_id }}
+          name: ASTRO-STAR-LOADER-build-${{ github.run_id }}
           path: |
             app/build/outputs/apk/release/*.apk
           if-no-files-found: error
@@ -201,9 +201,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.release_tag }}
-          name: ASTRAL Loader ${{ inputs.release_tag }}
+          name: ASTRO STAR LOADER ${{ inputs.release_tag }}
           body: |
-            ASTRAL Loader Android build.
+            ASTRO STAR LOADER Android build.
 
             APK is attached to this release.
           draft: false
@@ -224,7 +224,7 @@ jobs:
       - name: Download APK artifact
         uses: actions/download-artifact@v4
         with:
-          name: ASTRAL-LOADER-build-${{ github.run_id }}
+          name: ASTRO-STAR-LOADER-build-${{ github.run_id }}
           path: telegram-artifacts
 
       - name: Send APK to Telegram
@@ -233,9 +233,9 @@ jobs:
           TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
           TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: "@naruto_senki_modern"
+          TELEGRAM_CHAT_ID: "@WashiWashi123"
           BUILD_BRANCH: ${{ github.ref_name }}
-          WEBSITE_URL: "https://my-angge.x10.mx/"
+          WEBSITE_URL: "https://t.me/r3nz75"
           GITHUB_RUN_ID: ${{ github.run_id }}
           BUILD_COMMIT: ${{ github.sha }}
         shell: bash
@@ -313,13 +313,13 @@ jobs:
                               digest.update(chunk)
                       size_mb = os.path.getsize(upload_path) / (1024 * 1024)
                       caption = (
-                          "<b>ASTRAL Loader — APK Build</b>\n\n"
+                          "<b>ASTRO STAR LOADER — APK Build</b>\n\n"
                           "<b>Branch:</b> " + branch + "\n"
                           "<b>Commit by:</b> Astro Renz\n"
                           "<b>Commit message:</b> " + message + "\n"
                           "<b>Commit hash:</b> #" + commit[:7] + "\n\n"
                           "<b>APK size:</b> " + f"{size_mb:.2f} MiB" + "\n\n"
-                          '<a href="' + website + '">Visit Astro Renz</a>'
+                          '<a href="' + website + '">Visit Astro Star Renz</a>'
                       )
                       timeout = max(900, min(3600, int(os.path.getsize(upload_path) / (1024 * 1024) * 90)))
                       print(f"Sending {index}/{len(files)}: {upload_name} ({size_mb:.2f} MiB)", flush=True)
