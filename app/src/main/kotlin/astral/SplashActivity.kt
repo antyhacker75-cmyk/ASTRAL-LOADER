@@ -96,16 +96,17 @@ class SplashActivity : AppCompatActivity() {
 
         Handler(Looper.getMainLooper()).postDelayed({
 
-            detectedVpn = getDetectedVPN(this)
-
-            if (detectedVpn != null) {
-                showDialog(
-                    this,
-                    "VPN DETECTED",
-                    "Detected VPN Interface:\n$detectedVpn\n\nPlease disable your VPN and try again."
-                )
-                return@postDelayed
-            }
+            // VPN blocking disabled:
+            // detectedVpn = getDetectedVPN(this)
+            //
+            // if (detectedVpn != null) {
+            //     showDialog(
+            //         this,
+            //         "VPN DETECTED",
+            //         "Detected VPN Interface:\n$detectedVpn\n\nPlease disable your VPN and try again."
+            //     )
+            //     return@postDelayed
+            // }
 
             val options = ActivityOptionsCompat.makeCustomAnimation(
                 this,
